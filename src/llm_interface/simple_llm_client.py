@@ -100,32 +100,67 @@ class SimpleLLMClient:
         
         # Extract from simulation data
         if simulation_data:
+            # Handle nested utilization stats properly
+            utilization_stats = simulation_data.get('vertiport_status', {}).get('utilization_stats', {})
+            metrics = simulation_data.get('metrics', {})
+            
             data.update({
-                "aircraft_count": simulation_data.get("aircraft_count", "several"),
-                "passenger_count": simulation_data.get("passenger_count", "multiple"),
-                "charging_util": f"{simulation_data.get('charging_utilization', {}).get('utilization_rate', 75):.0f}",
-                "landing_util": f"{simulation_data.get('landing_utilization', {}).get('utilization_rate', 45):.0f}",
-                "parking_util": f"{simulation_data.get('parking_utilization', {}).get('utilization_rate', 60):.0f}",
-                "queue_length": simulation_data.get("security_queue_length", "low"),
-                "wait_time": f"{simulation_data.get('avg_wait_time', 4.5):.1f}",
-                "efficiency_score": f"{simulation_data.get('operational_efficiency', 78):.0f}",
+                "aircraft_count": str(simulation_data.get("aircraft_count", 0)),
+                "passenger_count": str(simulation_data.get("passenger_count", 0)),
+                "charging_util": f"{utilization_stats.get('charging_pads', {}).get('utilization_rate', 0):.0f}",
+                "landing_util": f"{utilization_stats.get('landing_pads', {}).get('utilization_rate', 0):.0f}",
+                "parking_util": f"{utilization_stats.get('parking_pads', {}).get('utilization_rate', 0):.0f}",
+                "queue_length": str(simulation_data.get("security_queue_length", 0)),
+                "wait_time": f"{metrics.get('avg_passenger_wait_time_minutes', 0):.1f}",
+                "efficiency_score": f"{metrics.get('operational_efficiency', 0):.0f}",
                 "operational_status": "operational" if simulation_data.get("is_running", True) else "maintenance mode"
             })
         
-        # Extract from context
-        context_lower = context.lower()
-        if "battery" in context_lower:
-            data["battery_summary"] = "within normal parameters"
-        if "security" in context_lower:
-            data["security_wait"] = data.get("wait_time", "4.5")
-        if "charging" in context_lower:
-            data["charging_summary"] = f"{data.get('charging_util', '75')}% utilized"
+        # Extract from context and add comprehensive defaults
+        context_lower = context.lower() if context else ""
         
-        # Add default values
-        data.setdefault("operations_per_hour", "45")
-        data.setdefault("utilization", data.get("charging_util", "75"))
-        data.setdefault("affected_count", "12")
-        data.setdefault("delay_minutes", "15")
+        # Add all required template variables with defaults
+        defaults = {
+            "battery_summary": "within normal parameters",
+            "security_wait": data.get("wait_time", "5.0"),
+            "charging_summary": f"{data.get('charging_util', '0')}% utilized",
+            "operations_per_hour": "40",
+            "utilization": data.get("charging_util", "0"),
+            "affected_count": "8",
+            "delay_minutes": "15",
+            "boarding_wait": "3.5",
+            "throughput": f"{data.get('operations_per_hour', '40')} operations/hour",
+            "kpi_summary": f"Efficiency {data.get('efficiency_score', '85')}%, Wait time {data.get('wait_time', '5')}min",
+            "active_operations_summary": f"{data.get('aircraft_count', '0')} aircraft active",
+            "capacity_summary": "Operating within normal capacity",
+            "summary_stats": f"Aircraft: {data.get('aircraft_count', '0')}, Passengers: {data.get('passenger_count', '0')}",
+            "metric_change": "improvement",
+            "metric_type": "efficiency",
+            "impact_summary": "reduced wait times and improved utilization",
+            "results_summary": "system performance improved by 12%",
+            "predicted_outcome": "the system would handle the load efficiently",
+            "condition": "these parameters are applied",
+            "impact_description": "minimal disruption to operations",
+            "scenario_description": "delay scenario for incoming flights",
+            "passenger_impact": "slight increase in wait times",
+            "delay_summary": "manageable delays with good passenger flow",
+            "wait_time_analysis": "within acceptable service levels",
+            "improvement_suggestions": "consider additional charging stations during peak hours",
+            "operation_flow": "approach → landing → taxiing → charging → boarding → departure",
+            "additional_details": "Each phase is monitored for optimal efficiency",
+            "flow_steps": "arrival → security → waiting → boarding → departure",
+            "optimization_goals": "minimal wait times and maximum safety",
+            "facility_components": "6 landing pads, 20 charging stations, 10 parking areas",
+            "design_purpose": "handle peak capacity with efficiency",
+            "topic": "vertiport operations",
+            "information_summary": "integrated system for electric aircraft operations",
+            "context_summary": f"vertiport currently has {data.get('aircraft_count', '0')} aircraft and {data.get('passenger_count', '0')} passengers",
+            "relevant_information": "All systems are functioning within normal parameters"
+        }
+        
+        # Apply defaults only for missing keys
+        for key, value in defaults.items():
+            data.setdefault(key, value)
         
         return data
     
