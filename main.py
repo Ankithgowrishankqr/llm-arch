@@ -43,6 +43,24 @@ except ImportError as e:
     DATABASE_AVAILABLE = False
     AsyncSession = None
 
+# Import all enhancement modules
+try:
+    from src.ai_enhancements.anomaly_detector import OperationalAnomalyDetector, PredictiveMaintenanceAI, DemandForecastingAI, RouteOptimizationAI
+    from src.dashboard.realtime_dashboard import RealtimeDashboard, DashboardMetricsCalculator
+    from src.weather.weather_integration import WeatherDataProvider, WeatherImpactAnalyzer
+    from src.alerts.smart_alerts import SmartAlertManager, AlertSeverity, AlertType
+    from src.analytics.advanced_analytics import HistoricalAnalyzer, PredictiveModelingEngine, OptimizationEngine, PerformanceAnalyzer
+    from src.scenario_builder.interactive_scenarios import ScenarioBuilder, ScenarioType
+    from src.maintenance.predictive_maintenance import MaintenanceManager, MaintenanceType, Priority
+    from src.safety.compliance_system import SafetyComplianceManager, ComplianceStatus, IncidentSeverity
+    from src.financial.business_intelligence import FinancialManager, RevenueStream, CostCategory
+    from src.environmental.sustainability_tracker import EnvironmentalMonitor, EmissionSource, SustainabilityMetric
+    ENHANCEMENTS_AVAILABLE = True
+    logger.info("All enhancement modules loaded successfully")
+except ImportError as e:
+    logger.warning(f"Enhancement modules not available: {e}")
+    ENHANCEMENTS_AVAILABLE = False
+
 # Initialize FastAPI app
 app = FastAPI(
     title="Vertiport Digital Twin MVP",
@@ -55,6 +73,29 @@ simulation_engine: Optional[VertiportSimulationEngine] = None
 
 # Global query processor instance
 query_processor: Optional[LightweightQueryProcessor] = None
+
+# Global enhancement system instances (initialize if available)
+if ENHANCEMENTS_AVAILABLE:
+    anomaly_detector = None
+    dashboard = None
+    weather_provider = None
+    weather_analyzer = None
+    alert_manager = None
+    historical_analyzer = None
+    predictive_engine = None
+    optimization_engine = None
+    performance_analyzer = None
+    scenario_builder = None
+    maintenance_manager = None
+    safety_manager = None
+    financial_manager = None
+    environmental_monitor = None
+else:
+    # Set to None if enhancements not available
+    (anomaly_detector, dashboard, weather_provider, weather_analyzer, alert_manager, 
+     historical_analyzer, predictive_engine, optimization_engine, performance_analyzer,
+     scenario_builder, maintenance_manager, safety_manager, financial_manager, 
+     environmental_monitor) = [None] * 14
 
 # Request/Response models
 class QueryRequest(BaseModel):
@@ -175,6 +216,30 @@ async def startup_event():
         else:
             logger.warning("Query processor not available - RAG system dependencies missing")
         
+        # Initialize enhancement systems
+        if ENHANCEMENTS_AVAILABLE:
+            global anomaly_detector, dashboard, weather_provider, weather_analyzer
+            global alert_manager, historical_analyzer, predictive_engine, optimization_engine
+            global performance_analyzer, scenario_builder, maintenance_manager, safety_manager
+            global financial_manager, environmental_monitor
+            
+            anomaly_detector = OperationalAnomalyDetector()
+            dashboard = RealtimeDashboard()
+            weather_provider = WeatherDataProvider()
+            weather_analyzer = WeatherImpactAnalyzer()
+            alert_manager = SmartAlertManager()
+            historical_analyzer = HistoricalAnalyzer()
+            predictive_engine = PredictiveModelingEngine()
+            optimization_engine = OptimizationEngine()
+            performance_analyzer = PerformanceAnalyzer()
+            scenario_builder = ScenarioBuilder()
+            maintenance_manager = MaintenanceManager()
+            safety_manager = SafetyComplianceManager()
+            financial_manager = FinancialManager()
+            environmental_monitor = EnvironmentalMonitor()
+            
+            logger.info("All enhancement systems initialized successfully")
+        
     except Exception as e:
         logger.error(f"Failed to start system components: {str(e)}")
         raise
@@ -273,6 +338,352 @@ async def store_metrics(session: AsyncSession = Depends(get_database_session)):
     await session.commit()
     
     return {"message": "Metrics stored successfully", "timestamp": metrics.timestamp}
+
+# ===== ENHANCEMENT MODULE API ENDPOINTS =====
+
+# AI Enhancements Endpoints
+@app.get("/ai/anomaly-detection")
+async def get_anomaly_analysis():
+    """Get AI-powered anomaly detection analysis"""
+    if not ENHANCEMENTS_AVAILABLE or not anomaly_detector:
+        raise HTTPException(status_code=503, detail="AI enhancements not available")
+    
+    # Get current simulation data for analysis
+    if not simulation_engine:
+        raise HTTPException(status_code=503, detail="Simulation engine not available")
+    
+    status = simulation_engine.get_current_status()
+    analysis = anomaly_detector.analyze_operational_data(status)
+    
+    return analysis
+
+@app.get("/ai/predictive-maintenance")
+async def get_predictive_maintenance():
+    """Get predictive maintenance recommendations"""
+    if not ENHANCEMENTS_AVAILABLE or not anomaly_detector:
+        raise HTTPException(status_code=503, detail="AI enhancements not available")
+    
+    maintenance_ai = PredictiveMaintenanceAI()
+    equipment_data = [
+        {"id": "charging_station_1", "operating_hours": 1500, "efficiency": 85.0},
+        {"id": "landing_pad_1", "operating_hours": 800, "efficiency": 92.0}
+    ]
+    
+    predictions = maintenance_ai.predict_maintenance_needs(equipment_data)
+    return predictions
+
+# Dashboard Endpoints  
+@app.websocket("/dashboard/live")
+async def dashboard_websocket(websocket):
+    """Live dashboard WebSocket connection"""
+    if not ENHANCEMENTS_AVAILABLE or not dashboard:
+        await websocket.close(code=4503, reason="Dashboard not available")
+        return
+    
+    await dashboard.connect(websocket)
+
+@app.get("/dashboard/status")
+async def get_dashboard_status():
+    """Get dashboard status and metrics"""
+    if not ENHANCEMENTS_AVAILABLE or not dashboard:
+        raise HTTPException(status_code=503, detail="Dashboard not available")
+    
+    return dashboard.get_dashboard_state()
+
+# Weather Integration Endpoints
+@app.get("/weather/current")
+async def get_current_weather():
+    """Get current weather conditions"""
+    if not ENHANCEMENTS_AVAILABLE or not weather_provider:
+        raise HTTPException(status_code=503, detail="Weather service not available")
+    
+    # Default coordinates (San Francisco Bay Area)
+    weather = await weather_provider.get_current_weather(37.7749, -122.4194)
+    if weather:
+        impact_analysis = weather_analyzer.analyze_weather_impact(weather)
+        return {
+            "weather": weather.__dict__,
+            "impact_analysis": impact_analysis
+        }
+    
+    return {"error": "Weather data not available"}
+
+@app.get("/weather/forecast")
+async def get_weather_forecast(hours: int = 24):
+    """Get weather forecast"""
+    if not ENHANCEMENTS_AVAILABLE or not weather_provider:
+        raise HTTPException(status_code=503, detail="Weather service not available")
+    
+    forecast = await weather_provider.get_weather_forecast(37.7749, -122.4194, hours)
+    return {"forecast": [f.__dict__ for f in forecast]}
+
+# Smart Alerts Endpoints
+@app.get("/alerts/active")
+async def get_active_alerts():
+    """Get active alerts"""
+    if not ENHANCEMENTS_AVAILABLE or not alert_manager:
+        raise HTTPException(status_code=503, detail="Alert system not available")
+    
+    alerts = alert_manager.get_active_alerts()
+    return {"alerts": [alert.to_dict() for alert in alerts]}
+
+@app.post("/alerts/create")
+async def create_alert(alert_data: dict):
+    """Create a new alert"""
+    if not ENHANCEMENTS_AVAILABLE or not alert_manager:
+        raise HTTPException(status_code=503, detail="Alert system not available")
+    
+    alert = await alert_manager.create_alert(alert_data)
+    return {"message": "Alert created", "alert_id": alert.id}
+
+@app.post("/alerts/{alert_id}/acknowledge")
+async def acknowledge_alert(alert_id: str, acknowledged_by: str):
+    """Acknowledge an alert"""
+    if not ENHANCEMENTS_AVAILABLE or not alert_manager:
+        raise HTTPException(status_code=503, detail="Alert system not available")
+    
+    success = await alert_manager.acknowledge_alert(alert_id, acknowledged_by)
+    if success:
+        return {"message": "Alert acknowledged"}
+    else:
+        raise HTTPException(status_code=404, detail="Alert not found")
+
+# Analytics Endpoints
+@app.get("/analytics/trends/{metric}")
+async def get_trend_analysis(metric: str, period_days: int = 30):
+    """Get trend analysis for a specific metric"""
+    if not ENHANCEMENTS_AVAILABLE or not historical_analyzer:
+        raise HTTPException(status_code=503, detail="Analytics not available")
+    
+    result = historical_analyzer.analyze_trends(metric, period_days)
+    return result.__dict__
+
+@app.get("/analytics/performance")
+async def get_performance_analysis():
+    """Get performance analysis"""
+    if not ENHANCEMENTS_AVAILABLE or not performance_analyzer:
+        raise HTTPException(status_code=503, detail="Analytics not available")
+    
+    # Mock current metrics for demonstration
+    current_metrics = {
+        "operational_efficiency": 87.5,
+        "avg_wait_time": 12.3,
+        "facility_utilization": 78.2,
+        "customer_satisfaction": 4.1
+    }
+    
+    analysis = performance_analyzer.analyze_performance(current_metrics)
+    return analysis
+
+@app.get("/analytics/optimization")
+async def get_optimization_recommendations():
+    """Get operational optimization recommendations"""
+    if not ENHANCEMENTS_AVAILABLE or not optimization_engine:
+        raise HTTPException(status_code=503, detail="Analytics not available")
+    
+    # Mock current state for demonstration
+    current_state = {
+        "aircraft_utilization": {"EVT001": 0.85, "EVT002": 0.72},
+        "facility_utilization": {"landing_pad_1": 0.90, "charging_station_1": 0.65}
+    }
+    
+    recommendations = optimization_engine.optimize_resource_allocation(current_state, {})
+    return recommendations
+
+# Scenario Builder Endpoints
+@app.get("/scenarios")
+async def get_scenarios():
+    """Get all scenarios"""
+    if not ENHANCEMENTS_AVAILABLE or not scenario_builder:
+        raise HTTPException(status_code=503, detail="Scenario builder not available")
+    
+    return {
+        "scenarios": list(scenario_builder.scenarios.keys()),
+        "templates": scenario_builder.get_scenario_templates()
+    }
+
+@app.post("/scenarios")
+async def create_scenario(scenario_data: dict):
+    """Create a new scenario"""
+    if not ENHANCEMENTS_AVAILABLE or not scenario_builder:
+        raise HTTPException(status_code=503, detail="Scenario builder not available")
+    
+    scenario = scenario_builder.create_scenario(scenario_data)
+    return {"message": "Scenario created", "scenario_id": scenario.id}
+
+@app.get("/scenarios/{scenario_id}")
+async def get_scenario_details(scenario_id: str):
+    """Get scenario details and timeline"""
+    if not ENHANCEMENTS_AVAILABLE or not scenario_builder:
+        raise HTTPException(status_code=503, detail="Scenario builder not available")
+    
+    timeline = scenario_builder.get_scenario_timeline(scenario_id)
+    if not timeline:
+        raise HTTPException(status_code=404, detail="Scenario not found")
+    
+    return timeline
+
+# Maintenance Management Endpoints
+@app.get("/maintenance/schedule")
+async def get_maintenance_schedule(days_ahead: int = 30):
+    """Get maintenance schedule"""
+    if not ENHANCEMENTS_AVAILABLE or not maintenance_manager:
+        raise HTTPException(status_code=503, detail="Maintenance system not available")
+    
+    schedule = maintenance_manager.get_maintenance_schedule(days_ahead)
+    return {"schedule": schedule}
+
+@app.get("/maintenance/equipment")
+async def get_equipment_status():
+    """Get equipment health report"""
+    if not ENHANCEMENTS_AVAILABLE or not maintenance_manager:
+        raise HTTPException(status_code=503, detail="Maintenance system not available")
+    
+    report = maintenance_manager.get_equipment_health_report()
+    return report
+
+@app.post("/maintenance/emergency")
+async def create_emergency_maintenance(equipment_id: str, issue_description: str):
+    """Create emergency maintenance task"""
+    if not ENHANCEMENTS_AVAILABLE or not maintenance_manager:
+        raise HTTPException(status_code=503, detail="Maintenance system not available")
+    
+    task = maintenance_manager.create_emergency_maintenance(equipment_id, issue_description)
+    return {"message": "Emergency maintenance created", "task_id": task.id}
+
+# Safety & Compliance Endpoints
+@app.get("/safety/compliance")
+async def get_compliance_dashboard():
+    """Get safety compliance dashboard"""
+    if not ENHANCEMENTS_AVAILABLE or not safety_manager:
+        raise HTTPException(status_code=503, detail="Safety system not available")
+    
+    dashboard_data = safety_manager.get_compliance_dashboard()
+    return dashboard_data
+
+@app.post("/safety/incidents")
+async def report_safety_incident(incident_data: dict):
+    """Report a safety incident"""
+    if not ENHANCEMENTS_AVAILABLE or not safety_manager:
+        raise HTTPException(status_code=503, detail="Safety system not available")
+    
+    incident = safety_manager.report_safety_incident(incident_data)
+    return {"message": "Safety incident reported", "incident_id": incident.id}
+
+@app.get("/safety/performance")
+async def get_safety_performance(period_days: int = 90):
+    """Get safety performance report"""
+    if not ENHANCEMENTS_AVAILABLE or not safety_manager:
+        raise HTTPException(status_code=503, detail="Safety system not available")
+    
+    report = safety_manager.get_safety_performance_report(period_days)
+    return report
+
+# Financial Intelligence Endpoints
+@app.get("/financial/pricing")
+async def get_dynamic_pricing():
+    """Get dynamic pricing for services"""
+    if not ENHANCEMENTS_AVAILABLE or not financial_manager:
+        raise HTTPException(status_code=503, detail="Financial system not available")
+    
+    # Mock current conditions
+    context = {
+        "demand_level": "high",
+        "hour": 14,
+        "weather_severity": 3,
+        "month": 9
+    }
+    
+    pricing = {
+        "landing_fee": financial_manager.calculate_dynamic_price("landing_fee", context),
+        "passenger_fee": financial_manager.calculate_dynamic_price("passenger_fee", context),
+        "charging_service": financial_manager.calculate_dynamic_price("charging_service", context)
+    }
+    
+    return pricing
+
+@app.get("/financial/report")
+async def get_financial_report(period_days: int = 30):
+    """Get financial performance report"""
+    if not ENHANCEMENTS_AVAILABLE or not financial_manager:
+        raise HTTPException(status_code=503, detail="Financial system not available")
+    
+    report = financial_manager.generate_financial_report(period_days)
+    return report
+
+@app.get("/financial/kpis")
+async def get_financial_kpis():
+    """Get financial KPIs"""
+    if not ENHANCEMENTS_AVAILABLE or not financial_manager:
+        raise HTTPException(status_code=503, detail="Financial system not available")
+    
+    return financial_manager.get_financial_kpis()
+
+# Environmental Tracking Endpoints
+@app.get("/environmental/carbon-footprint")
+async def get_carbon_footprint(period_days: int = 30):
+    """Get carbon footprint analysis"""
+    if not ENHANCEMENTS_AVAILABLE or not environmental_monitor:
+        raise HTTPException(status_code=503, detail="Environmental system not available")
+    
+    footprint = environmental_monitor.calculate_carbon_footprint(period_days)
+    return footprint
+
+@app.get("/environmental/sustainability")
+async def get_sustainability_dashboard():
+    """Get sustainability metrics dashboard"""
+    if not ENHANCEMENTS_AVAILABLE or not environmental_monitor:
+        raise HTTPException(status_code=503, detail="Environmental system not available")
+    
+    dashboard_data = environmental_monitor.get_sustainability_dashboard()
+    return dashboard_data
+
+@app.post("/environmental/emissions")
+async def record_emissions(emission_data: dict):
+    """Record carbon emissions"""
+    if not ENHANCEMENTS_AVAILABLE or not environmental_monitor:
+        raise HTTPException(status_code=503, detail="Environmental system not available")
+    
+    record = environmental_monitor.record_emissions(emission_data)
+    return {"message": "Emissions recorded", "record_id": record.id}
+
+@app.get("/environmental/report")
+async def get_environmental_report(period_days: int = 90):
+    """Get environmental impact report"""
+    if not ENHANCEMENTS_AVAILABLE or not environmental_monitor:
+        raise HTTPException(status_code=503, detail="Environmental system not available")
+    
+    report = environmental_monitor.generate_environmental_report(period_days)
+    return report
+
+# System Status Endpoint for All Enhancements
+@app.get("/enhancements/status")
+async def get_enhancements_status():
+    """Get status of all enhancement modules"""
+    status = {
+        "enhancements_available": ENHANCEMENTS_AVAILABLE,
+        "modules": {}
+    }
+    
+    if ENHANCEMENTS_AVAILABLE:
+        status["modules"] = {
+            "ai_enhancements": bool(anomaly_detector),
+            "dashboard": bool(dashboard),
+            "weather": bool(weather_provider and weather_analyzer),
+            "alerts": bool(alert_manager),
+            "analytics": bool(historical_analyzer and predictive_engine),
+            "scenarios": bool(scenario_builder),
+            "maintenance": bool(maintenance_manager),
+            "safety": bool(safety_manager),
+            "financial": bool(financial_manager),
+            "environmental": bool(environmental_monitor)
+        }
+        
+        status["total_modules"] = 10
+        status["active_modules"] = sum(status["modules"].values())
+        status["initialization_complete"] = status["active_modules"] == status["total_modules"]
+    
+    return status
 
 if __name__ == "__main__":
     # Get port from environment or default to 5000

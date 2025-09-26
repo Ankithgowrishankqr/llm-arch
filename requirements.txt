@@ -46,3 +46,8 @@ sentence-transformers
 asyncpg
 psycopg2-binary
 sqlalchemy
+trafilatura
+openai
+aiohttp
+numpy
+pandas
