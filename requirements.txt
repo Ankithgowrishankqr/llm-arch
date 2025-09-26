@@ -39,3 +39,7 @@ python-dotenv==1.0.0
 fastapi
 pydantic
 uvicorn
+chromadb
+langchain
+langchain-community
+sentence-transformers

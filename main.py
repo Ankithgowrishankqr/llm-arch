@@ -15,13 +15,23 @@ import os
 import logging
 import asyncio
 
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 # Import simulation components
 from src.simulation.engine import VertiportSimulationEngine
 from src.simulation.models import VertiportLayout
 
-# Configure logging
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+# Import LLM and RAG components (lightweight implementation)
+try:
+    from src.llm_interface.lightweight_query_processor import create_lightweight_query_processor, LightweightQueryProcessor
+    RAG_AVAILABLE = True
+    VertiportQueryProcessor = LightweightQueryProcessor
+except ImportError as e:
+    logger.warning(f"RAG system not available: {e}")
+    RAG_AVAILABLE = False
+    VertiportQueryProcessor = None
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -32,6 +42,9 @@ app = FastAPI(
 
 # Global simulation engine instance
 simulation_engine: Optional[VertiportSimulationEngine] = None
+
+# Global query processor instance
+query_processor: Optional[LightweightQueryProcessor] = None
 
 # Request/Response models
 class QueryRequest(BaseModel):
@@ -78,43 +91,32 @@ async def natural_language_query(request: QueryRequest):
         if not simulation_engine:
             raise HTTPException(status_code=503, detail="Simulation engine not initialized")
         
-        # Use the simulation engine to process scenarios
-        if "delay" in request.query.lower() or "simulate" in request.query.lower():
-            scenario_result = simulation_engine.simulate_scenario(request.query)
-            result = f"Simulation complete. {scenario_result.get('impact', {})}"
-            simulation_data = scenario_result.get('impact', {})
-            
-        elif "wait time" in request.query.lower() or "security" in request.query.lower():
-            status = simulation_engine.get_current_status()
-            avg_wait = status['metrics']['avg_passenger_wait_time_minutes']
-            queue_length = status['security_queue_length']
-            result = f"Current average passenger wait time: {avg_wait:.1f} minutes. Security queue length: {queue_length}"
-            simulation_data = {
-                "avg_wait_time_minutes": avg_wait,
-                "security_queue_length": queue_length,
-                "security_checkpoints": status['vertiport_status']['security_checkpoints']
-            }
-            
-        elif "charging" in request.query.lower() or "utilization" in request.query.lower():
-            status = simulation_engine.get_current_status()
-            charging_stats = status['vertiport_status']['utilization_stats']['charging_pads']
-            result = f"Charging station utilization: {charging_stats['utilization_rate']:.1f}% ({charging_stats['occupied']} of {charging_stats['total']} stations occupied)"
-            simulation_data = charging_stats
-            
-        elif "status" in request.query.lower() or "current" in request.query.lower():
-            status = simulation_engine.get_current_status()
-            result = f"Vertiport status: {status['aircraft_count']} aircraft, {status['passenger_count']} passengers currently in system"
-            simulation_data = status
-            
-        else:
-            # Generic query handling
-            status = simulation_engine.get_current_status()
-            result = f"Current vertiport operations: {status['aircraft_count']} active aircraft, {status['passenger_count']} passengers in terminal"
-            simulation_data = {
-                "aircraft_count": status['aircraft_count'],
-                "passenger_count": status['passenger_count'],
-                "query_processed": True
-            }
+        if not query_processor:
+            raise HTTPException(status_code=503, detail="Query processor not initialized")
+        
+        # Get current simulation context
+        simulation_context = simulation_engine.get_current_status()
+        
+        # Process query using RAG + LLM system
+        response = query_processor.process_query(
+            query=request.query,
+            simulation_context=simulation_context,
+            use_rag=True
+        )
+        
+        # Extract result and simulation data
+        result = response.get("response", "Query processed successfully")
+        simulation_data = {
+            "confidence": response.get("confidence", 0.0),
+            "sources": response.get("sources", []),
+            "intent": response.get("intent", {}),
+            "processing_time": response.get("processing_time_seconds", 0.0),
+            "method": response.get("method", "unknown")
+        }
+        
+        # Add simulation result if it exists
+        if "simulation_result" in response:
+            simulation_data["simulation_result"] = response["simulation_result"]
         
         return QueryResponse(
             result=result,
@@ -136,8 +138,8 @@ async def simulation_status():
 
 @app.on_event("startup")
 async def startup_event():
-    """Initialize simulation engine on startup"""
-    global simulation_engine
+    """Initialize simulation engine and query processor on startup"""
+    global simulation_engine, query_processor
     
     try:
         # Create vertiport layout
@@ -151,18 +153,41 @@ async def startup_event():
         
         logger.info("Simulation engine started successfully")
         
+        # Initialize lightweight query processor
+        if RAG_AVAILABLE:
+            query_processor = create_lightweight_query_processor()
+            logger.info("Lightweight query processor initialized successfully")
+        else:
+            logger.warning("Query processor not available - RAG system dependencies missing")
+        
     except Exception as e:
-        logger.error(f"Failed to start simulation engine: {str(e)}")
+        logger.error(f"Failed to start system components: {str(e)}")
         raise
 
 @app.on_event("shutdown")
 async def shutdown_event():
-    """Clean up simulation engine on shutdown"""
-    global simulation_engine
+    """Clean up system components on shutdown"""
+    global simulation_engine, query_processor
     
     if simulation_engine:
         await simulation_engine.stop_simulation()
         logger.info("Simulation engine stopped")
+    
+    # Query processor doesn't need explicit shutdown
+    logger.info("System shutdown complete")
+
+@app.get("/llm/status")
+async def llm_system_status():
+    """Get status of the LLM and RAG system"""
+    if not query_processor:
+        raise HTTPException(status_code=503, detail="Query processor not initialized")
+    
+    return {
+        "status": "active",
+        "type": "lightweight_processor",
+        "rag_available": RAG_AVAILABLE,
+        "supported_queries": query_processor.get_supported_queries() if RAG_AVAILABLE else {}
+    }
 
 if __name__ == "__main__":
     # Get port from environment or default to 5000
