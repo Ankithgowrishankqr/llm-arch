@@ -8,7 +8,7 @@ through natural language queries.
 """
 
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
 from pydantic import BaseModel
 from typing import Dict, Any, Optional
 import os
@@ -32,6 +32,16 @@ except ImportError as e:
     logger.warning(f"RAG system not available: {e}")
     RAG_AVAILABLE = False
     VertiportQueryProcessor = None
+
+# Import database components
+try:
+    from src.database import init_database, close_database, get_database_session, Aircraft, Passenger, OperationalMetrics
+    from sqlalchemy.ext.asyncio import AsyncSession
+    DATABASE_AVAILABLE = True
+except ImportError as e:
+    logger.warning(f"Database not available: {e}")
+    DATABASE_AVAILABLE = False
+    AsyncSession = None
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -153,6 +163,11 @@ async def startup_event():
         
         logger.info("Simulation engine started successfully")
         
+        # Initialize database
+        if DATABASE_AVAILABLE:
+            await init_database()
+            logger.info("PostgreSQL database initialized successfully")
+        
         # Initialize lightweight query processor
         if RAG_AVAILABLE:
             query_processor = create_lightweight_query_processor()
@@ -173,6 +188,11 @@ async def shutdown_event():
         await simulation_engine.stop_simulation()
         logger.info("Simulation engine stopped")
     
+    # Close database connection
+    if DATABASE_AVAILABLE:
+        await close_database()
+        logger.info("Database connection closed")
+    
     # Query processor doesn't need explicit shutdown
     logger.info("System shutdown complete")
 
@@ -188,6 +208,71 @@ async def llm_system_status():
         "rag_available": RAG_AVAILABLE,
         "supported_queries": query_processor.get_supported_queries() if RAG_AVAILABLE else {}
     }
+
+@app.get("/database/status")
+async def database_status():
+    """Get database connection status"""
+    if not DATABASE_AVAILABLE:
+        raise HTTPException(status_code=503, detail="Database not available")
+    
+    return {
+        "status": "connected",
+        "type": "postgresql", 
+        "features": ["aircraft_tracking", "passenger_management", "operational_metrics", "simulation_history"]
+    }
+
+@app.get("/database/aircraft")
+async def get_aircraft(session: AsyncSession = Depends(get_database_session)):
+    """Get all aircraft from database"""
+    if not DATABASE_AVAILABLE:
+        raise HTTPException(status_code=503, detail="Database not available")
+    
+    from sqlalchemy import select
+    result = await session.execute(select(Aircraft))
+    aircraft = result.scalars().all()
+    
+    return {
+        "count": len(aircraft),
+        "aircraft": [
+            {
+                "id": a.id,
+                "registration": a.registration,
+                "model": a.model,
+                "current_state": a.current_state,
+                "battery_level": a.battery_level,
+                "passenger_count": a.passenger_count
+            } for a in aircraft
+        ]
+    }
+
+@app.post("/database/metrics")
+async def store_metrics(session: AsyncSession = Depends(get_database_session)):
+    """Store current operational metrics to database"""
+    if not DATABASE_AVAILABLE:
+        raise HTTPException(status_code=503, detail="Database not available")
+    
+    if not simulation_engine:
+        raise HTTPException(status_code=503, detail="Simulation engine not available")
+    
+    # Get current simulation status
+    status = simulation_engine.get_current_status()
+    
+    # Create metrics record
+    metrics = OperationalMetrics(
+        total_aircraft=status["aircraft_count"],
+        total_passengers=status["passenger_count"],
+        avg_wait_time=status["metrics"]["avg_passenger_wait_time_minutes"],
+        security_queue_length=status["security_queue_length"],
+        landing_pad_utilization=status["vertiport_status"]["utilization_stats"]["landing_pads"]["utilization_rate"],
+        charging_pad_utilization=status["vertiport_status"]["utilization_stats"]["charging_pads"]["utilization_rate"],
+        parking_pad_utilization=status["vertiport_status"]["utilization_stats"]["parking_pads"]["utilization_rate"],
+        operational_efficiency=status["metrics"]["operational_efficiency"],
+    )
+    
+    session.add(metrics)
+    await session.commit()
+    
+    return {"message": "Metrics stored successfully", "timestamp": metrics.timestamp}
 
 if __name__ == "__main__":
     # Get port from environment or default to 5000

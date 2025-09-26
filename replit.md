@@ -21,3 +21,5 @@ Following 4-sprint agile approach:
 
 ## Recent Changes
 - 2025-09-26: Initial project setup and structure creation
+- 2025-09-26: Completed Sprint 4 - LLM Integration with lightweight natural language processing
+- 2025-09-26: Added PostgreSQL database integration using Neon with comprehensive data models for aircraft, passengers, facilities, and operational metrics
