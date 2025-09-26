@@ -101,10 +101,69 @@ htmlcov/
 .coverage.*
 coverage.xml
 
-# Additional size optimization exclusions
-# Large data files
+# AGGRESSIVE SIZE REDUCTION - Everything non-essential
+
+# Python artifacts (all variations)
+*.py[cod]
+__pycache__/
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+*.pyc
+*.pyo
+*.pyd
+
+# All caches and temporary files
+.cache/
+cache/
+.tox/
+.coverage
+.pytest_cache/
+.mypy_cache/
+.pip-cache/
+.ropeproject/
+.hypothesis/
+
+# All development and testing files
+tests/
+test_*
+*_test.py
+pytest.ini
+tox.ini
+.pylintrc
+.flake8
+.black
+.isort
+mypy.ini
+.bandit
+.safety
+requirements-dev.txt
+dev-requirements.txt
+test-requirements.txt
+setup.py
+setup.cfg
+pyproject.toml
+Makefile
+
+# All data and model files
 *.csv
 *.json
+*.yaml
+*.yml
 *.parquet
 *.pickle
 *.pkl
@@ -112,8 +171,6 @@ coverage.xml
 *.hdf5
 *.sqlite
 *.db
-
-# Model files and ML artifacts  
 *.model
 *.bin
 *.safetensors
@@ -122,43 +179,100 @@ coverage.xml
 *.pth
 *.ckpt
 model*/
+models/
+data/
+datasets/
 checkpoints/
 artifacts/
 
-# Temporary build files
+# All documentation and media
+*.md
+docs/
+README*
+LICENSE*
+CHANGELOG*
+*.rst
+*.txt
+*.html
+*.css
+*.js
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.svg
+*.ico
+
+# All archives and packages
 *.tar.gz
 *.zip
 *.7z
+*.bz2
+*.xz
+*.rar
+
+# All logs and dumps  
+*.log
+*.log.*
+*.dump
+*.dmp
+core.*
+tmp/
+temp/
+.tmp/
+
+# All IDE and OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# All version control
+.git/
+.gitignore
+.gitattributes
+.hg/
+.svn/
+
+# All environment files and CRITICAL SIZE EXCLUSIONS
+.env*
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# CRITICAL: Exclude massive Python environments (7.3GB)
+.pythonlibs/
+
+# CRITICAL: Exclude all cache directories (4.3GB)  
+.cache/
+
+# Replit specific
+.replit*
+replit.nix
+.config/
+.breakpoints
+.debugger
+
+# Everything else non-essential
 node_modules/
 .npm/
-
-# Additional Python artifacts
-*.pyc
-*.pyo
-*.pyd
-__pycache__/
-.Python
-*.egg-info/
-.installed.cfg
-
-# Additional cache directories
-.cache/
-cache/
-.tox/
-.coverage
-.pytest_cache/
-.mypy_cache/
-
-# Large log files and dumps
-*.dump
-core.*
-*.dmp
-*.log.*
-
-# Development dependencies and tools
-.pylint.d/
-.bandit
-.safety
-requirements-dev.txt
-dev-requirements.txt
-test-requirements.txt
+package*.json
+yarn.lock
+*.lock
+.pre-commit-config.yaml
+docker-compose*.yml
+Dockerfile*
+.dockerignore
+infrastructure/
+attached_assets/
