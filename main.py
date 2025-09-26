@@ -690,12 +690,16 @@ if __name__ == "__main__":
     port = int(os.getenv("PORT", 5000))
     host = "0.0.0.0"
     
+    # Production optimized settings
+    reload = os.getenv("ENVIRONMENT", "production") != "production"
+    
     logger.info(f"Starting Vertiport Digital Twin MVP on {host}:{port}")
     
     uvicorn.run(
         "main:app",
         host=host,
         port=port,
-        reload=True,
-        log_level="info"
+        reload=reload,
+        log_level="info",
+        workers=1  # Single worker for deployment efficiency
     )
