@@ -100,3 +100,65 @@ htmlcov/
 .coverage
 .coverage.*
 coverage.xml
+
+# Additional size optimization exclusions
+# Large data files
+*.csv
+*.json
+*.parquet
+*.pickle
+*.pkl
+*.h5
+*.hdf5
+*.sqlite
+*.db
+
+# Model files and ML artifacts  
+*.model
+*.bin
+*.safetensors
+*.onnx
+*.pt
+*.pth
+*.ckpt
+model*/
+checkpoints/
+artifacts/
+
+# Temporary build files
+*.tar.gz
+*.zip
+*.7z
+node_modules/
+.npm/
+
+# Additional Python artifacts
+*.pyc
+*.pyo
+*.pyd
+__pycache__/
+.Python
+*.egg-info/
+.installed.cfg
+
+# Additional cache directories
+.cache/
+cache/
+.tox/
+.coverage
+.pytest_cache/
+.mypy_cache/
+
+# Large log files and dumps
+*.dump
+core.*
+*.dmp
+*.log.*
+
+# Development dependencies and tools
+.pylint.d/
+.bandit
+.safety
+requirements-dev.txt
+dev-requirements.txt
+test-requirements.txt
