@@ -13,8 +13,8 @@ sentence-transformers==2.2.2
 
 # Updated LangChain stack (compatible versions)
 langchain==0.1.0
-langchain-community==0.0.38
-langsmith
+langchain-community==0.0.20
+langsmith>=0.0.77,<0.1.0
 
 # Essential simulation
 simpy==4.0.2
