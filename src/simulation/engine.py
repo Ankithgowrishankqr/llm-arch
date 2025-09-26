@@ -59,8 +59,11 @@ class VertiportSimulationEngine:
         self.passengers: Dict[str, Passenger] = {}
         self.metrics = SimulationMetrics()
         self.simulation_time = datetime.now()
+        self.start_time = datetime.now()
         self.is_running = False
+        self.is_paused = False
         self.time_acceleration = 1.0  # Real-time multiplier
+        self.event_count = 0
         
         # Queues for tracking workflow
         self.security_queue: List[str] = []  # Passenger IDs
@@ -82,23 +85,45 @@ class VertiportSimulationEngine:
     async def stop_simulation(self) -> None:
         """Stop the simulation engine"""
         self.is_running = False
+        self.is_paused = False
         logger.info("Simulation stopped")
+
+    async def pause_simulation(self) -> None:
+        """Pause the simulation engine"""
+        if self.is_running:
+            self.is_paused = True
+            logger.info("Simulation paused")
+        else:
+            logger.warning("Cannot pause - simulation is not running")
+
+    async def resume_simulation(self) -> None:
+        """Resume the simulation engine"""
+        if self.is_running and self.is_paused:
+            self.is_paused = False
+            logger.info("Simulation resumed")
+        else:
+            logger.warning("Cannot resume - simulation is not paused")
     
     async def _simulation_loop(self) -> None:
         """Main simulation loop - processes events and updates states"""
         while self.is_running:
             try:
-                # Advance simulation time
-                self.simulation_time += timedelta(seconds=30 * self.time_acceleration)
-                
-                # Process aircraft state transitions
-                await self._process_aircraft_operations()
-                
-                # Process passenger flow
-                await self._process_passenger_flow()
-                
-                # Update metrics
-                self._update_metrics()
+                # Check if paused - skip processing but maintain loop
+                if not self.is_paused:
+                    # Advance simulation time
+                    self.simulation_time += timedelta(seconds=30 * self.time_acceleration)
+                    
+                    # Process aircraft state transitions
+                    await self._process_aircraft_operations()
+                    
+                    # Process passenger flow
+                    await self._process_passenger_flow()
+                    
+                    # Update metrics
+                    self._update_metrics()
+                    
+                    # Increment event counter
+                    self.event_count += 1
                 
                 # Sleep for real-time simulation (30 seconds in simulation = 1 second real time by default)
                 await asyncio.sleep(1.0 / self.time_acceleration)
@@ -386,11 +411,25 @@ class VertiportSimulationEngine:
         return {
             "simulation_time": self.simulation_time.isoformat(),
             "is_running": self.is_running,
+            "is_paused": self.is_paused,
             "aircraft_count": len([a for a in self.aircraft.values() if a.state != AircraftState.DEPARTED]),
             "passenger_count": len([p for p in self.passengers.values() if p.state != PassengerState.DEPARTED]),
             "vertiport_status": self.vertiport.to_dict(),
             "metrics": self.metrics.to_dict(),
             "security_queue_length": len(self.security_queue)
+        }
+    
+    def get_runtime_stats(self) -> Dict[str, Any]:
+        """Get real-time simulation runtime statistics"""
+        uptime = datetime.now() - self.start_time
+        events_per_second = self.event_count / max(uptime.total_seconds(), 1)
+        
+        return {
+            "uptime_minutes": round(uptime.total_seconds() / 60, 2),
+            "total_events": self.event_count,
+            "events_per_second": round(events_per_second, 2),
+            "time_acceleration": self.time_acceleration,
+            "simulation_start_time": self.start_time.isoformat()
         }
     
     def simulate_scenario(self, scenario_description: str) -> Dict[str, Any]:

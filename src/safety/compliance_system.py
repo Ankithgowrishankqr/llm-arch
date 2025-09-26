@@ -307,7 +307,8 @@ class SafetyComplianceManager:
                 "compliant": 0,
                 "non_compliant": 0,
                 "pending": 0,
-                "expiring_soon": 0
+                "expiring_soon": 0,
+                "overdue_requirements": 0
             },
             "upcoming_reviews": [],
             "overdue_requirements": [],
@@ -340,6 +341,7 @@ class SafetyComplianceManager:
             
             # Check for overdue requirements
             if requirement.next_review_date and requirement.next_review_date < now:
+                dashboard["overall_status"]["overdue_requirements"] += 1
                 dashboard["overdue_requirements"].append({
                     "id": requirement.id,
                     "title": requirement.title,
@@ -360,11 +362,11 @@ class SafetyComplianceManager:
         ])
         
         # Generate action items
-        if dashboard["overall_status"]["overdue_requirements"]:
+        if dashboard["overall_status"]["overdue_requirements"] > 0:
             dashboard["action_items"].append({
                 "priority": "high",
                 "type": "compliance",
-                "description": f"{len(dashboard['overdue_requirements'])} compliance requirements are overdue",
+                "description": f"{dashboard['overall_status']['overdue_requirements']} compliance requirements are overdue",
                 "action": "Review and update overdue compliance requirements"
             })
         

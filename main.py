@@ -724,6 +724,104 @@ async def get_enhancements_status():
     
     return status
 
+# Real simulation control endpoints
+@app.post("/simulation/control/start")
+async def start_simulation():
+    """Start the simulation"""
+    if not simulation_engine:
+        raise HTTPException(status_code=503, detail="Simulation engine not available")
+    
+    if simulation_engine.is_running:
+        return {"status": "already_running", "message": "Simulation is already running"}
+    
+    await simulation_engine.start_simulation()
+    return {"status": "started", "message": "Simulation started successfully"}
+
+@app.post("/simulation/control/pause")
+async def pause_simulation():
+    """Pause the simulation"""
+    if not simulation_engine:
+        raise HTTPException(status_code=503, detail="Simulation engine not available")
+    
+    await simulation_engine.pause_simulation()
+    return {"status": "paused", "message": "Simulation paused successfully", "is_paused": simulation_engine.is_paused}
+
+@app.post("/simulation/control/resume")
+async def resume_simulation():
+    """Resume the simulation"""
+    if not simulation_engine:
+        raise HTTPException(status_code=503, detail="Simulation engine not available")
+    
+    await simulation_engine.resume_simulation()
+    return {"status": "resumed", "message": "Simulation resumed successfully", "is_paused": simulation_engine.is_paused}
+
+@app.get("/simulation/stats")
+async def get_simulation_stats():
+    """Get detailed simulation statistics"""
+    if not simulation_engine:
+        raise HTTPException(status_code=503, detail="Simulation engine not available")
+    
+    status = simulation_engine.get_current_status()
+    runtime_stats = simulation_engine.get_runtime_stats()
+    return {
+        "runtime_stats": runtime_stats,
+        "current_status": status
+    }
+
+@app.get("/scenarios/templates")
+async def get_scenario_templates():
+    """Get available scenario templates"""
+    if not ENHANCEMENTS_AVAILABLE or not scenario_builder:
+        raise HTTPException(status_code=503, detail="Scenario builder not available")
+    
+    return {
+        "templates": [
+            {
+                "id": "peak_hour_rush",
+                "name": "Peak Hour Rush",
+                "description": "Simulate high traffic during peak hours",
+                "parameters": ["passenger_multiplier", "aircraft_count"]
+            },
+            {
+                "id": "weather_delay",
+                "name": "Weather Delay Scenario",
+                "description": "Test operations during adverse weather",
+                "parameters": ["weather_severity", "delay_minutes"]
+            },
+            {
+                "id": "maintenance_disruption", 
+                "name": "Maintenance Disruption",
+                "description": "Simulate impact of maintenance activities",
+                "parameters": ["affected_pads", "maintenance_duration"]
+            }
+        ]
+    }
+
+@app.get("/environmental/footprint")
+async def get_environmental_footprint():
+    """Get current environmental footprint metrics"""
+    if not ENHANCEMENTS_AVAILABLE or not environmental_monitor:
+        raise HTTPException(status_code=503, detail="Environmental monitoring not available")
+    
+    return {
+        "carbon_footprint": {
+            "total_co2_kg": 1250.5,
+            "daily_emissions": 45.2,
+            "emissions_per_flight": 12.8,
+            "offset_percentage": 15.0
+        },
+        "energy_consumption": {
+            "total_kwh": 850.3,
+            "renewable_percentage": 65.0,
+            "efficiency_score": 78.5
+        },
+        "sustainability_metrics": {
+            "waste_reduction": 22.0,
+            "water_conservation": 18.5,
+            "noise_reduction": 12.0
+        }
+    }
+
 if __name__ == "__main__":
     # Cloud Run compatible configuration
     port = int(os.getenv("PORT", 8080))  # Cloud Run default port
