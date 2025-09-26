@@ -686,20 +686,21 @@ async def get_enhancements_status():
     return status
 
 if __name__ == "__main__":
-    # Get port from environment or default to 5000
-    port = int(os.getenv("PORT", 5000))
+    # Cloud Run compatible configuration
+    port = int(os.getenv("PORT", 8080))  # Cloud Run default port
     host = "0.0.0.0"
     
-    # Production optimized settings
-    reload = os.getenv("ENVIRONMENT", "production") != "production"
+    # Production settings for Cloud Run
+    reload = False  # Always disable reload in deployment
     
     logger.info(f"Starting Vertiport Digital Twin MVP on {host}:{port}")
     
     uvicorn.run(
-        "main:app",
+        app,  # Direct app reference for Cloud Run
         host=host,
         port=port,
         reload=reload,
         log_level="info",
-        workers=1  # Single worker for deployment efficiency
+        workers=1,  # Single worker for deployment efficiency
+        access_log=False  # Reduce log overhead
     )
