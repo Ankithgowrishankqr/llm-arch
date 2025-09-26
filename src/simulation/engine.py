@@ -184,6 +184,8 @@ class VertiportSimulationEngine:
                     await self._handle_aircraft_landing(aircraft)
                 elif aircraft.state == AircraftState.LANDED:
                     await self._handle_aircraft_after_landing(aircraft)
+                elif aircraft.state == AircraftState.TAXIING:
+                    await self._handle_aircraft_taxiing(aircraft)
                 elif aircraft.state == AircraftState.CHARGING:
                     await self._handle_aircraft_charging(aircraft)
                 elif aircraft.state == AircraftState.BOARDING:
@@ -232,6 +234,7 @@ class VertiportSimulationEngine:
                     logger.info(f"Aircraft {aircraft.flight_number} moved to charging on {pad.name}")
                 else:
                     aircraft.state = AircraftState.TAXIING  # Wait for charging pad
+                    logger.info(f"Aircraft {aircraft.flight_number} taxiing, waiting for available charging pad")
             else:
                 # Go directly to boarding
                 aircraft.state = AircraftState.BOARDING
@@ -252,6 +255,32 @@ class VertiportSimulationEngine:
             aircraft.battery_level = min(100.0, aircraft.battery_level + 50.0)
             aircraft.state = AircraftState.BOARDING
             logger.info(f"Aircraft {aircraft.flight_number} finished charging, ready for boarding")
+    
+    async def _handle_aircraft_taxiing(self, aircraft: Aircraft) -> None:
+        """Handle aircraft in taxiing state (waiting for resources)"""
+        # Check if aircraft needs charging and charging pads are now available
+        if aircraft.needs_charging():
+            available_charging = self.vertiport.get_available_pads(PadType.CHARGING)
+            if available_charging:
+                pad = available_charging[0]
+                pad.assign_aircraft(aircraft.id)
+                aircraft.assigned_pad = pad.id
+                aircraft.state = AircraftState.CHARGING
+                aircraft.charging_start_time = self.simulation_time
+                aircraft.charging_duration = timedelta(minutes=30 + random.randint(-5, 10))
+                logger.info(f"Aircraft {aircraft.flight_number} found charging pad {pad.name}, moving from taxiing to charging")
+                return
+        
+        # If aircraft doesn't need charging or has been waiting too long, proceed to boarding
+        taxi_time_limit = timedelta(minutes=15)  # Maximum time to wait for charging
+        if (not aircraft.needs_charging() or 
+            (aircraft.arrival_time and self.simulation_time >= aircraft.arrival_time + taxi_time_limit)):
+            
+            aircraft.state = AircraftState.BOARDING
+            logger.info(f"Aircraft {aircraft.flight_number} proceeding to boarding from taxiing")
+        
+        # If still waiting and time limit not reached, stay in taxiing state
+        # (will be checked again in next simulation cycle)
     
     async def _handle_aircraft_boarding(self, aircraft: Aircraft) -> None:
         """Handle aircraft boarding process"""
