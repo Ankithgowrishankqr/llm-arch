@@ -42,4 +42,4 @@ externalPort = 8080
 [deployment]
 deploymentTarget = "vm"
 run = ["python", "main.py"]
-build = ["python", "-m", "pip", "install", "--no-cache-dir", "--no-deps", "--target", "/tmp/minimal-deps", "fastapi==0.110.0", "uvicorn==0.27.0", "asyncpg==0.30.0", "sqlalchemy==2.0.43", "simpy==4.0.2", "pydantic==2.8.2", "&&", "export", "PYTHONPATH=/tmp/minimal-deps:$PYTHONPATH"]
+build= ["pip install -r requirements.txt"]
