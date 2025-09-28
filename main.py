@@ -243,7 +243,7 @@ async def startup_event():
 @app.on_event("shutdown")
 async def shutdown_event():
     """Clean up system components on shutdown"""
-    global simulation_engine, query_processor
+    simulation_engine, query_processor
     
     if simulation_engine:
         await simulation_engine.stop_simulation()
